@@ -59,6 +59,9 @@ h1{font-size:clamp(76px,11.5vw,184px);font-weight:900;line-height:.88}
 .dial div{display:flex;justify-content:space-between;font:800 28px/1 var(--disp)}
 .dial output{display:block;font-size:16px;line-height:1.45;margin-top:4px;min-height:3em}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;cursor:grab}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--red)}
+input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--red)}
 input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--ink)}
 input[type=range]::-moz-range-track{height:3px;background:var(--ink)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--red);margin-top:-12.5px}
@@ -302,13 +305,16 @@ function grain(cv,end){
  const gl=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});
  if(!gl){document.documentElement.classList.add('nogl');return()=>{}}
  const vs=`attribute vec3 p;attribute vec4 s;uniform vec2 res,off,mouse;uniform float k,u,t,dpr,wide;varying float a;
- void main(){vec2 c=p.xy*k+off;float e=smoothstep(s.w*.45,s.w*.45+.55,u);
- float ang=s.x*6.2832+e*1.5;float rad=e*(.15+s.y)*res.y*.5;
- vec2 d=vec2(cos(ang)*rad*1.15-e*res.x*.10,sin(ang)*rad*.75);
+ void main(){vec2 c=p.xy*k+off;float e=smoothstep(s.w*.62,s.w*.62+.38,u);
+ float go=e*e*(.10+.95*s.y*s.y+.25*s.x)*res.y*(1.+.5*u);
+ vec2 dir=normalize(vec2(-1.,.62+(s.x-.5)*.75));
+ vec2 d=dir*go;
+ float sway=sin(c.y/res.y*9.+s.x*3.+t*.35)*e*res.y*.035;d+=vec2(dir.y,-dir.x)*sway;
+ d+=(vec2(s.z,fract(s.x*7.13+s.z*3.7))-.5)*e*res.y*.10;
  d+=vec2(sin(t*.5+s.x*40.),cos(t*.4+s.y*40.))*e*9.*dpr;
  c+=d;vec2 m=c-mouse;float q=length(m),R=95.*dpr;c+=m/max(q,1.)*max(0.,R-q)*.55*(.4+s.z);
  gl_Position=vec4(c.x/res.x*2.-1.,1.-c.y/res.y*2.,0.,1.);
- gl_PointSize=max(p.z*k*2.*(1.-.35*e),1.)+1.;float x=c.x/res.x;a=(1.-.2*e)*(wide>.5?mix(1.,smoothstep(.36,.56,x),smoothstep(0.,.15,e)):1.);}`;
+ gl_PointSize=max(p.z*k*2.*(1.-.35*e),1.)+1.;float x=c.x/res.x;a=(1.-.2*e)*(wide>.5?mix(1.,smoothstep(.36,.54,x),smoothstep(0.,.15,e)):1.);}`;
  const fs=`precision mediump float;varying float a;void main(){float d=length(gl_PointCoord-.5);float f=1.-smoothstep(.40,.5,d);gl_FragColor=vec4(vec3(.082,.102,.094)*f*a,f*a);}`;
  const pr=gl.createProgram();for(const[t,c]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,c);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(pr,o)}
  gl.linkProgram(pr);gl.useProgram(pr);const U=n=>gl.getUniformLocation(pr,n),loc={};for(const n of['res','off','mouse','k','u','t','dpr','wide'])loc[n]=U(n);
@@ -345,9 +351,10 @@ const g1=grain($('#grain'),false),g2=grain($('#grain2'),true);
   const f=fin.getBoundingClientRect();g2(1-clamp((vh*.95-f.top)/(f.height*.95)));
   const m=map.getBoundingClientRect(),mp=clamp((vh*.8-m.top)/(vh*.62));routes.forEach(x=>x.style.strokeDashoffset=1-mp);
   const b=book.getBoundingClientRect();book.style.transform=`perspective(900px) rotateY(${(clamp((vh-b.top)/(vh+b.height))-.5)*-26}deg)`}
+ const words=()=>{const v=+dial.value;say.textContent=v<35?'Аңыз: ел аузындағы әңгіме көп, бірақ адамның өзі көрінбейді.':v<80?'Дерек жинала бастады: сұхбат, естелік, тарихи құжат.':'Ақиқат: дерек құралған сайын тұлға анық көрінеді.'};
  const ask=()=>{if(!tick){tick=true;requestAnimationFrame(upd)}};
- addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);
- dial.addEventListener('input',()=>{man=1-dial.value/100;say.textContent=dial.value<35?'Аңыз: ел аузындағы әңгіме көп, бірақ адамның өзі көрінбейді.':dial.value<80?'Дерек жинала бастады: сұхбат, естелік, тарихи құжат.':'Ақиқат: дерек құралған сайын тұлға анық көрінеді.';upd()});
+ addEventListener('scroll',()=>{ask();if(!calm&&$('#hero').getBoundingClientRect().bottom>0){const p=clamp((scrollY-innerHeight*.06)/((innerWidth>820?pin.offsetHeight-innerHeight:pin.offsetHeight*.6)||1));dial.value=100*(1-Math.max(man,p));words()}},{passive:true});addEventListener('resize',ask);
+ dial.addEventListener('input',()=>{man=1-dial.value/100;words();upd()});
  upd()})();
 /* Блоктардың пайда болуы */
 if(!calm){const set=(q,t,st=0)=>document.querySelectorAll(q).forEach(e=>{e.dataset.r=t;if(st){const i=[...e.parentNode.children].indexOf(e);e.style.setProperty('--d',i*st+'s')}});
